@@ -1,16 +1,18 @@
 # n8n Node Reference Table
- 
-| Node | Parameters | Settings | What It Does | JSON Input | JSON Output | Key Transformations |
-|------|------------|----------|--------------|------------|-------------|---------------------|
-| Webhook | Method, Path, Response Mode | Auth, Response Code | Receives HTTP requests | HTTP request | n8n data format | HTTP → n8n format |
-| HTTP Request | Method, URL, Auth | Response Format, Headers | Makes API calls | n8n data | API response | n8n → API → n8n |
-| Set | Keep Fields, Values | Assignments | Transforms fields | Any JSON | Modified JSON | Field manipulation |
-| Function | Function Code | Mode | Executes JavaScript | Any JSON | Any JSON | Custom transformation |
-| IF | Condition, Value1, Operation, Value2 | Combine Conditions | Routes based on condition | Any JSON | Same JSON (routed) | Conditional routing |
-| OpenAI | Operation, Model, Messages | Resource, Options | Calls OpenAI API | Prompt data | AI response | Text generation |
-| Switch | Rules | Mode | Multi-way routing | Any JSON | Same JSON (routed) | Multi-route |
-| Merge | Mode | Options | Combines data streams | Multiple items | Merged items | Data combination |
-| Split In Batches | Batch Size | Options | Splits into batches | Array | Batches | Array splitting |
-| Wait | Amount, Unit | Resume | Pauses workflow | Any JSON | Same JSON (delayed) | Time delay |
-| Code | Code | Language | Executes code | Any JSON | Any JSON | Code execution |
-| Notion | Operation, Resource | Database, Page | Notion API calls | n8n data | Notion response | Database operations |
+
+This is the consolidated reference table for the analyzed workflow nodes. For spreadsheet use, open `node_reference_table.csv` in Excel.
+
+| Node # | Node Name | Node ID | Node Type | Purpose | Key Parameters | Credentials | Incoming Connections | Outgoing Connections | Notes |
+|---|---|---|---|---|---|---|---|---|---|
+| 01 | Upload Documents Form | 660cb8bb-4af5-4ad1-8e0c-fca05027c3c5 | n8n-nodes-base.formTrigger (v2.5) | Public form to accept file uploads (.pdf, .csv, .json) for the RAG knowledge base. | formTitle, formDescription, formFields (documents file input), options.appendAttribution: false | None specified | None | main -> Store in Pinecone | Ensure the webhook is reachable when deployed. Validate file size and types server-side. |
+| 02 | Store in Pinecone | a1b73286-6673-4fba-9f1a-5a4639d5343b | @n8n/n8n-nodes-langchain.vectorStorePinecone (v1.3) | Insert document embeddings and metadata into a Pinecone vector index. | mode: insert, pineconeIndex: test-n8n | Pinecone account | main from Upload Documents Form; ai_embedding from OpenAI Embeddings; ai_document from Document Loader | None specified | Confirm index name and dimensions match embeddings. Review metadata schema. |
+| 03 | OpenAI Embeddings | b1e2dacd-0c1d-4653-a212-aabcf17c4d55 | @n8n/n8n-nodes-langchain.embeddingsOpenAi (v1.2) | Produce embeddings for document text chunks. | options.dimensions: 512 | OpenAI account (OpenAI account 2) | None specified | ai_embedding -> Store in Pinecone | Verify embedding model and ensure 512 dimensions align with Pinecone. |
+| 04 | Document Loader | 025c58aa-49b6-43d8-b0cd-4c13e68f5965 | @n8n/n8n-nodes-langchain.documentDefaultDataLoader (v1.1) | Load uploaded binary documents and prepare text for splitting/embedding. | dataType: binary, textSplittingMode: custom | None specified | None specified | ai_document -> Store in Pinecone | Confirm parser support for PDF, CSV, and JSON. |
+| 05 | Text Splitter | 12deecf0-e79b-419f-b5c6-cbae68cdda50 | @n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter (v1) | Split document text into smaller chunks suitable for embedding. | Default options, none explicitly set | None specified | None specified | ai_textSplitter -> Document Loader | Verify chunk size, overlap, and separators. |
+| 06 | Chat Interface | c9b13ed0-1749-41dd-9bcf-0f3ac66ca366 | @n8n/n8n-nodes-langchain.chatTrigger (v1.4) | Public chat endpoint to receive user queries and start the RAG flow. | public: true, initialMessages set to greeting prompt | None specified | None specified | main -> RAG Agent | Secure the webhook and consider rate limiting. |
+| 07 | RAG Agent | 442930d5-c517-41d8-848a-33011db32d3d | @n8n/n8n-nodes-langchain.agent (v3.1) | Orchestrate retrieval plus language model to answer only from retrieved context. | options.systemMessage with source-only instructions and refusal text | None specified | main from Chat Interface; ai_tool from Retrieve from Pinecone | ai_languageModel -> OpenAI Chat Model | Ensure retrieved results include document identifiers for citation. |
+| 08 | OpenAI Chat Model | 745b90e1-36a1-40ab-8b16-d6e9edc98684 | @n8n/n8n-nodes-langchain.lmChatOpenAi (v1.3) | Language model used by the RAG Agent to generate responses. | model: gpt-4.1-mini | OpenAI account (OpenAI account 2) | None specified | ai_languageModel -> RAG Agent | Confirm cost, performance, and response-length expectations. |
+| 09 | Retrieve from Pinecone | e8ef9b5e-9ab6-4847-9bb6-04087e808d07 | @n8n/n8n-nodes-langchain.vectorStorePinecone (v1.3) | Retrieve top-K relevant documents from Pinecone for the user query. | mode: retrieve-as-tool, pineconeIndex: n8n, topK: 5, useReranker: true | Pinecone account | ai_embedding from Query Embeddings; ai_reranker from Cohere Reranker | ai_tool -> RAG Agent | Tune topK and confirm index consistency with store-time index. |
+| 10 | Query Embeddings | 0db36712-9a8f-4849-97bd-7d4c442a906c | @n8n/n8n-nodes-langchain.embeddingsOpenAi (v1.2) | Produce embeddings for the user's query before retrieval. | options.dimensions: 512 | OpenAI account (OpenAI account 2) | None specified | ai_embedding -> Retrieve from Pinecone | Use the same embedding config as document embeddings. |
+| 11 | Cohere Reranker | d83204e6-d066-4e65-8f55-4a5b02727592 | @n8n/n8n-nodes-langchain.rerankerCohere (v1) | Rerank retrieved documents to improve final relevance ordering. | None explicit | Cohere account | None specified | ai_reranker -> Retrieve from Pinecone | Validate reranking behavior and monitor latency and usage. |
+

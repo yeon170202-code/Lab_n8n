@@ -86,3 +86,8 @@ If you want, I can:
 - Fill entries for specific nodes if you provide the node execution JSON or screenshots.
 - Walk through an example with your actual workflow and produce the screenshots and full entries.
 
+**Completed reference table**
+
+- [node_reference.md](C:/Users/Saki/Desktop/Ironhack_labs/week_4/Lab 2_n8n/Lab_n8n_Study_Guide/node_reference.md)
+- [node_reference_table.csv](C:/Users/Saki/Desktop/Ironhack_labs/week_4/Lab 2_n8n/Lab_n8n_Study_Guide/node_reference_table.csv)
+
